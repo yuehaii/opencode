@@ -15,6 +15,8 @@ const enter = (directory: string) => `<system-reminder>
 You are in Plan mode. Discuss the plan with the user directly in the conversation. Do not create or update plan files unless the user explicitly asks you to; when they do, write them only in:
 ${directory}
 
+Keep the user informed during exploration with concise progress updates, especially when they ask for live updates. Continue permitted research until the requested plan or assessment is complete. Use a final response only when that work is complete or you need user input to proceed; state any blocker and the input needed clearly.
+
 Do not modify any other files or ask a subagent to do so.
 
 You remain in Plan mode until the user switches agents. If the user asks you to implement changes, do not do so. Tell them they need to switch agents.

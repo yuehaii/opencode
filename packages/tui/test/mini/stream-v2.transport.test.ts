@@ -638,7 +638,7 @@ describe("V2 mini transport", () => {
     await transport.close()
   })
 
-  test("hides tool-side assistant narration when tools are disabled", async () => {
+  test("streams assistant narration immediately while hiding tools", async () => {
     const events = feed()
     events.push(connected())
     const ui = footer()
@@ -662,25 +662,36 @@ describe("V2 mini transport", () => {
         delta: "I'll check.",
       },
     })
+    while (!ui.commits.some((commit) => commit.text === "I'll check.")) await Bun.sleep(0)
+    expect(ui.commits.filter((commit) => commit.kind === "assistant").map((commit) => commit.text)).toEqual([
+      "I'll check.",
+    ])
+    events.push({
+      id: "evt_work_text_end",
+      created: 1,
+      type: "session.text.ended",
+      durable: durable("ses_1", 1),
+      data: { sessionID: "ses_1", assistantMessageID: "msg_work", ordinal: 0, text: "I'll check." },
+    })
     events.push({
       id: "evt_tool_start",
       created: 2,
       type: "session.tool.input.started",
-      durable: durable("ses_1", 1),
+      durable: durable("ses_1", 2),
       data: { sessionID: "ses_1", assistantMessageID: "msg_work", id: "call_read", name: "read" },
     })
     events.push({
       id: "evt_tool_called",
       created: 3,
       type: "session.tool.called",
-      durable: durable("ses_1", 2),
+      durable: durable("ses_1", 3),
       data: { sessionID: "ses_1", assistantMessageID: "msg_work", id: "call_read", input: {}, executed: true },
     })
     events.push({
       id: "evt_work_step",
       created: 4,
       type: "session.step.ended",
-      durable: durable("ses_1", 3),
+      durable: durable("ses_1", 4),
       data: {
         sessionID: "ses_1",
         assistantMessageID: "msg_work",
@@ -704,7 +715,7 @@ describe("V2 mini transport", () => {
       id: "evt_final_step",
       created: 6,
       type: "session.step.ended",
-      durable: durable("ses_1", 4),
+      durable: durable("ses_1", 5),
       data: {
         sessionID: "ses_1",
         assistantMessageID: "msg_final",
@@ -717,11 +728,11 @@ describe("V2 mini transport", () => {
     while (!ui.commits.some((commit) => commit.text === "Done.")) await Bun.sleep(0)
     expect(
       ui.commits.filter((commit) => commit.kind === "assistant" || commit.kind === "tool").map((commit) => commit.text),
-    ).toEqual(["Done."])
+    ).toEqual(["I'll check.", "Done."])
     await transport.close()
   })
 
-  test("hides tool-side assistant narration from hydrated history when tools are disabled", async () => {
+  test("preserves assistant narration from hydrated history while hiding tools", async () => {
     const events = feed()
     events.push(connected())
     const ui = footer()
@@ -769,7 +780,18 @@ describe("V2 mini transport", () => {
       ui.commits
         .filter((commit) => commit.kind === "user" || commit.kind === "assistant" || commit.kind === "tool")
         .map((commit) => commit.text),
-    ).toEqual(["what happened", "Done."])
+    ).toEqual(["what happened", "I'll check.", "Done."])
+    await transport.replayOnResize({
+      localRows: () => [],
+      reset: async () => {
+        ui.commits.length = 0
+      },
+    })
+    expect(
+      ui.commits
+        .filter((commit) => commit.kind === "user" || commit.kind === "assistant" || commit.kind === "tool")
+        .map((commit) => commit.text),
+    ).toEqual(["what happened", "I'll check.", "Done."])
     await transport.close()
   })
 

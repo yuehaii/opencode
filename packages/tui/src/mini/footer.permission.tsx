@@ -183,7 +183,7 @@ export function RunPermissionBody(props: {
       return width() < 24 ? "Reject" : "Reject permission"
     }
 
-    return width() < 24 ? "Permission" : "Permission required"
+    return width() < 24 ? "Permission" : "Waiting for permission"
   })
 
   createEffect(() => {

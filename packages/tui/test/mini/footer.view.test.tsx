@@ -557,7 +557,7 @@ test("direct footer leads with the active agent and default model", async () => 
         .split("\n")
         .find((line) => line.includes("Default model"))
         ?.trimEnd(),
-    ).toBe("Build · Default model · ctrl+p menu")
+    ).toBe("Idle · Build · Default model · ctrl+p menu")
     expect(frame).not.toContain("BUILD")
   } finally {
     app.cleanup()
@@ -579,7 +579,7 @@ test("direct footer describes commands and context and shows the model provider"
   }
 })
 
-test.each([56, 160])("exit confirmation replaces routine footer details at %i columns", async (width) => {
+test.each([63, 160])("exit confirmation replaces routine footer details at %i columns", async (width) => {
   const app = await renderFooter({
     width,
     currentAgent: "Build",
@@ -641,7 +641,7 @@ test("direct footer preserves a partial multi-field form draft across permission
       },
     })
     await app.renderOnce()
-    expect(app.captureCharFrame()).toContain("Permission required")
+    expect(app.captureCharFrame()).toContain("Waiting for permission")
 
     app.setView({ type: "form", request })
     await app.renderOnce()
@@ -1771,12 +1771,12 @@ test("direct footer counts queued and steering work while running", async () => 
 
 test("direct footer admits the model and variant together before the agent and trailing menu", async () => {
   for (const expected of [
-    { width: 12, text: "" },
-    { width: 13, text: "GPT-5 [xhigh]" },
-    { width: 19, text: "GPT-5 [xhigh]" },
-    { width: 20, text: "Plan · GPT-5 [xhigh]" },
-    { width: 33, text: "Plan · GPT-5 [xhigh]" },
-    { width: 34, text: "Plan · GPT-5 [xhigh] · ctrl+p menu" },
+    { width: 19, text: "Idle" },
+    { width: 20, text: "Idle · GPT-5 [xhigh]" },
+    { width: 26, text: "Idle · GPT-5 [xhigh]" },
+    { width: 27, text: "Idle · Plan · GPT-5 [xhigh]" },
+    { width: 40, text: "Idle · Plan · GPT-5 [xhigh]" },
+    { width: 41, text: "Idle · Plan · GPT-5 [xhigh] · ctrl+p menu" },
   ]) {
     const app = await renderFooter({
       currentAgent: "Plan",
@@ -1840,12 +1840,12 @@ test.each([16, 20, 24, 32])("status takeovers retain complete instructions at %i
 })
 
 test.each([
-  { field: "agent", text: "esc stop · GPT-5 [high]" },
+  { field: "agent", text: "Running · esc stop · GPT-5 [high]" },
   {
     field: "model",
-    text: "esc stop · Build · long-model-long-model-lo… [high] · opencode · ctrl+p menu",
+    text: "Running · esc stop · Build · long-model-long-model-lo… [high] · opencode",
   },
-  { field: "provider", text: "esc stop · Build · GPT-5 [high]" },
+  { field: "provider", text: "Running · esc stop · Build · GPT-5 [high]" },
 ])("running footer abbreviates only the model and stops at an oversized $field", async ({ field, text }) => {
   const long = `long-${field}-`.repeat(20)
   const app = await renderFooter({
@@ -1943,7 +1943,7 @@ test("an oversized queue shortcut prevents backfilling shorter work and identity
   try {
     await app.renderOnce()
     const statusline = footerStatusline(app.renderer.root)
-    expect(app.captureCharFrame().split("\n")[statusline.y].trimEnd()).toBe("\u25aa esc stop")
+    expect(app.captureCharFrame().split("\n")[statusline.y].trimEnd()).toBe("\u25aa Running · esc stop")
   } finally {
     app.cleanup()
   }
@@ -2007,8 +2007,8 @@ test.each(["ctrl+g", "none"])("context actions use only configured bindings (%s)
     const frame = app.captureCharFrame()
     expect(frame).toContain(
       queued === "none"
-        ? "ctrl+i interrupt · ctrl+j 1 subagent · Build · gpt-5 · ctrl+y menu"
-        : "ctrl+i interrupt · ctrl+g 1 pending · ctrl+j 1 subagent · Build · gpt-5 · ctrl+y menu",
+        ? "Running · ctrl+i stop · ctrl+j 1 subagent · Build · gpt-5 · ctrl+y menu"
+        : "Running · ctrl+i stop · ctrl+g 1 pending · ctrl+j 1 subagent · Build · gpt-5 · ctrl+y menu",
     )
     for (const hidden of ["ctrl+b", "ctrl+x", "ctrl+p", "esc", "↓"]) expect(frame).not.toContain(hidden)
   } finally {
@@ -2027,7 +2027,7 @@ test("identity and context precede the provider and a non-fitting provider block
   try {
     await app.renderOnce()
     const statusline = footerStatusline(app.renderer.root)
-    expect(app.captureCharFrame().split("\n")[statusline.y].trimEnd()).toBe("Build · GPT-5 [high] · 12.0K (10%)")
+    expect(app.captureCharFrame().split("\n")[statusline.y].trimEnd()).toBe("Idle · Build · GPT-5 [high] · 12.0K (10%)")
   } finally {
     app.cleanup()
   }
@@ -2047,14 +2047,14 @@ test("direct footer keeps work, model detail, context, and cost in priority orde
       model: "a-model-name-long-enough-to-force-responsive-truncation",
       usage: { tokens: 159600, percent: 16, cost: 4.23 },
     },
-    width: 80,
+    width: 90,
   })
 
   try {
     await app.renderOnce()
     const statusline = footerStatusline(app.renderer.root)
     expect(app.captureCharFrame().split("\n")[statusline.y].trimEnd()).toBe(
-      "\u25aa esc stop · ↓ 1 sub · Plan · a-model-name-long-enough… · 159.6K (16%) · $4.23",
+      "\u25aa Running · esc stop · ↓ 1 sub · Plan · a-model-name-long-enough… · 159.6K (16%) · $4.23",
     )
   } finally {
     app.cleanup()
@@ -2066,7 +2066,14 @@ test("direct footer keeps the stop action before the menu at minimum width", asy
 
   try {
     await app.renderOnce()
-    expect(app.captureCharFrame()).toContain("esc stop")
+    expect(
+      app
+        .captureCharFrame()
+        .split("\n")
+        .map((line) => line.trim())
+        .join(" "),
+    ).toContain("esc stop")
+    expect(app.captureCharFrame()).toContain("Running")
     expect(app.captureCharFrame()).not.toContain("menu")
   } finally {
     app.cleanup()
@@ -2266,20 +2273,64 @@ test("direct footer shows full usage metadata when room is available", async () 
   }
 })
 
-test("direct footer keeps model, variant, and usage before the menu and rich stop label", async () => {
+test("direct footer keeps model, variant, and usage before the menu", async () => {
   const app = await renderFooter({
     state: { phase: "running", model: "GPT-5.6 SoL", usage: { tokens: 8400, percent: 1, cost: 0.01 } },
     currentVariant: "high",
     mono: true,
-    width: 66,
+    width: 76,
   })
 
   try {
     await app.renderOnce()
     const statusline = footerStatusline(app.renderer.root)
     expect(app.captureCharFrame().split("\n")[statusline.y].trimEnd()).toBe(
-      "* esc stop - Build - GPT-5.6 SoL [high] - 8.4K (1%) - $0.01",
+      "* Running - esc stop - Build - GPT-5.6 SoL [high] - 8.4K (1%) - $0.01",
     )
+  } finally {
+    app.cleanup()
+  }
+})
+
+test.each([44, 100])("direct footer distinguishes activity from the agent at %i columns", async (width) => {
+  const app = await renderFooter({ currentAgent: "Plan", state: { phase: "running" }, width, height: 16 })
+  try {
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toContain("Running · esc stop")
+    expect(app.captureCharFrame()).toContain("Plan")
+    expect(app.renderer.root.findDescendantById("mini-work-spinner")).toBeDefined()
+
+    app.setState((state) => ({ ...state, status: "reconnecting" }))
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toContain("Blocked: reconnecting")
+    expect(app.renderer.root.findDescendantById("mini-work-spinner")).toBeUndefined()
+
+    app.setState((state) => ({ ...state, status: "" }))
+    app.setView({
+      type: "permission",
+      request: { id: "per_activity", sessionID: "ses_activity", action: "read", resources: ["src/index.ts"] },
+    })
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toContain("Waiting for permission")
+    expect(app.renderer.root.findDescendantById("mini-work-spinner")).toBeUndefined()
+
+    app.setView({
+      type: "form",
+      request: {
+        id: "frm_activity",
+        sessionID: "ses_activity",
+        title: "Target",
+        fields: [{ key: "target", type: "boolean", title: "Production?" }],
+      },
+    })
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toContain(width === 44 ? "Waiting: Target" : "Waiting for input: Target")
+
+    app.setView({ type: "prompt" })
+    app.setState((state) => ({ ...state, phase: "idle" }))
+    await app.renderOnce()
+    expect(app.captureCharFrame()).toContain("Idle · Plan")
+    expect(app.renderer.root.findDescendantById("mini-work-spinner")).toBeUndefined()
   } finally {
     app.cleanup()
   }

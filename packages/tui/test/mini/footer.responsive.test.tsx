@@ -75,7 +75,7 @@ async function setup(mono = false) {
   }
 }
 
-test.each([56, 160])("production footer confirms exit with a visible menu hint at %i columns", async (width) => {
+test.each([66, 160])("production footer confirms exit with a visible menu hint at %i columns", async (width) => {
   const app = await setup()
   try {
     app.resize(width, 30)
@@ -124,10 +124,10 @@ test.each([false, true])(
         const model = width === 112 ? "GPT-5.6 Sol (50% Off) [max]" : mono ? "GPT-5.6... [max]" : "GPT-5.6\u2026 [max]"
         expect(row).toBe(
           (width === 112
-            ? ["Build", model, "14.1K (1%)", "Anomaly / OpenCode", "$0.04", "ctrl+p menu"]
+            ? ["Idle", "Build", model, "14.1K (1%)", "Anomaly / OpenCode", "$0.04", "ctrl+p menu"]
             : width === 40
-              ? ["Build", model, "1% ctx"]
-              : ["Build", model]
+              ? ["Idle", "Build", model, "1% ctx"]
+              : ["Idle", model]
           ).join(mono ? " - " : " \u00b7 "),
         )
         expect(statusline.height).toBe(1)

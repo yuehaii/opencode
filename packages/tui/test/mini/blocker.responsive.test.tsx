@@ -89,8 +89,8 @@ test("roomy question forms retain the established spacing and inline description
   try {
     await settle(app)
     for (const [text, x, y] of [
-      ["Questions", 4, 1],
-      ["1/2", 14, 1],
+      ["Waiting for input: Questions", 4, 1],
+      ["1/2", 33, 1],
       ["Which footer view?", 2, 3],
       ["Form", 5, 5],
       ["Inspect canonical form", 10, 5],
@@ -214,7 +214,7 @@ test("roomy permission prompts retain their header and padded action bar", async
     const nodes = descendants(app.renderer.root).filter(
       (node): node is TextRenderable => node instanceof TextRenderable,
     )
-    const title = nodes.find((node) => node.plainText.includes("Permission required"))!
+    const title = nodes.find((node) => node.plainText.includes("Waiting for permission"))!
     const action = nodes.find((node) => node.plainText === "Allow once")!
     expect({ x: title.x, y: title.y }).toEqual({ x: 2, y: 1 })
     expect({ x: action.x, y: action.y }).toEqual({ x: 3, y: 18 })

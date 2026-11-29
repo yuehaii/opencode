@@ -202,8 +202,9 @@ export function RunFooterView(props: RunFooterViewProps) {
   const variantCycle = () => monoShortcut(shortcuts.all("variant.cycle") ?? "", props.mono)
   const clearShortcut = () => shortcut("prompt.clear")
   const busy = createMemo(() => props.state().phase === "running")
-  const started = createMemo(() => (busy() ? performance.now() : undefined))
-  const statusWidth = createMemo(() => Math.max(1, width() - (busy() ? 2 : 0)))
+  const working = createMemo(() => busy() && active().type === "prompt" && props.state().status !== "reconnecting")
+  const started = createMemo(() => (working() ? performance.now() : undefined))
+  const statusWidth = createMemo(() => Math.max(1, width() - (working() ? 2 : 0)))
   const armed = createMemo(() => props.state().interrupt > 0)
   const exiting = createMemo(() => props.state().exit > 0)
   const usage = createMemo(() => props.state().usage)
@@ -235,7 +236,17 @@ export function RunFooterView(props: RunFooterViewProps) {
   const footerStatus = createMemo(() => {
     const current = model()?.model ?? props.state().model.trim()
     const variant = props.currentVariant()
-    const details = [busy() ? "running" : "idle", `agent ${props.currentAgent()}`]
+    const activity =
+      active().type === "permission"
+        ? "waiting for permission"
+        : active().type === "form"
+          ? "waiting for input"
+          : props.state().status === "reconnecting"
+            ? "blocked: reconnecting"
+            : busy()
+              ? "running"
+              : "idle"
+    const details = [activity, `agent ${props.currentAgent()}`]
     if (current) details.push(variant ? `${current} ${variant}` : current)
     if (contextUsage()) details.push(contextUsage())
     if (cost()) details.push(cost())
@@ -410,11 +421,11 @@ export function RunFooterView(props: RunFooterViewProps) {
 
     if (notice()) return notice()
     if (!footerDetails()) return shell() ? "Shell" : ""
+    if (stateStatus() === "reconnecting") return "Blocked: reconnecting"
     if (busy()) {
-      if (stateStatus() === "reconnecting") return "reconnecting"
-      return interruptLabel() ? `${interruptLabel()} stop` : "Running"
+      return "Running"
     }
-    return stateStatus() || (shell() ? "Shell" : "")
+    return stateStatus() || (shell() ? "Shell" : "Idle")
   })
   const agentStatus = createMemo(() => {
     if (!footerDetails() || !prompt() || shell()) return undefined
@@ -476,9 +487,13 @@ export function RunFooterView(props: RunFooterViewProps) {
       mono: props.mono,
       status: {
         text: statusText(),
-        expanded: footerDetails() && busy() && interruptLabel() ? `${interruptLabel()} interrupt` : undefined,
       },
-      escape: shell() && !takeover() ? { key: "esc", label: "normal" } : undefined,
+      escape:
+        shell() && !takeover()
+          ? { key: "esc", label: "normal" }
+          : footerDetails() && busy() && interruptLabel()
+            ? { key: interruptLabel()!, label: "stop" }
+            : undefined,
       work: contextHintCandidates(),
       model: info ? { name: info.model, variant: info.variant } : undefined,
       agent: agentStatus(),
@@ -492,7 +507,7 @@ export function RunFooterView(props: RunFooterViewProps) {
       cost: footerDetails() ? cost() : undefined,
       provider: info?.provider,
       menu: commandHint(),
-      spinner: busy() ? (props.mono ? "*" : "\u25aa") : undefined,
+      spinner: working() ? (props.mono ? "*" : "\u25aa") : undefined,
     })
   })
   const statusSections = createMemo(() => statuslineLayout().groups.filter((group) => group.id !== "spinner"))
@@ -957,7 +972,7 @@ export function RunFooterView(props: RunFooterViewProps) {
                 flexShrink={0}
                 backgroundColor="transparent"
               >
-                <Show when={busy()}>
+                <Show when={working()}>
                   <box id="mini-work-spinner" width={1} flexShrink={0}>
                     <OneCellSpinner
                       animation={props.mono ? SEED_MONO : WORK_SPINNERS[props.miniSettings().work_spinner]}

@@ -321,7 +321,7 @@ export function RunFormBody(props: {
           {props.mono ? "*" : "◆"}
         </text>
         <text fg={props.theme.text} wrapMode="none" truncate minWidth={0}>
-          {props.request.title}
+          {compact() ? `Waiting: ${props.request.title}` : `Waiting for input: ${props.request.title}`}
         </text>
         <Show when={!unsupported() && !formSingle(props.request)}>
           <text fg={props.theme.muted} wrapMode="none" flexShrink={0}>

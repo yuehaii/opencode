@@ -210,7 +210,7 @@ export const Info = Schema.Struct({
         description: "Show or hide model reasoning",
       }),
       tools: Schema.optional(Schema.Literals(["show", "hide"])).annotate({
-        description: "Show or hide tool calls and the assistant text that precedes them",
+        description: "Show or hide tool calls; assistant progress updates remain visible",
       }),
       shell_output: Schema.optional(Schema.Literals(["show", "hide"])).annotate({
         description: "Show or hide raw shell tool output",
